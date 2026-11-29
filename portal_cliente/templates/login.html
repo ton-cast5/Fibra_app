@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Ingresar - TONYLEX Cliente{% endblock %}
+{% block content %}
+<div class="pc-card" style="max-width:480px;margin:2rem auto;">
+    <h1 style="font-size:1.6rem;font-weight:800;margin:0 0 .35rem;">TONYLEX Cliente</h1>
+    <p class="pc-muted">Accede con el nombre del titular del servicio. Te enviaremos un código SMS.</p>
+    <form method="post" class="mt-4" style="margin-top:1.25rem;">
+        <label class="fn-field">
+            <span>Nombre del dueño del servicio</span>
+            <input type="text" name="nombre" required autocomplete="name"
+                   placeholder="Como aparece en tu contrato" minlength="5">
+        </label>
+        <button type="submit" class="fn-btn-primary" style="width:100%;">Continuar</button>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Pagos - TONYLEX Cliente{% endblock %}
+{% block content %}
+<div class="fn-page-head" style="margin-bottom:1rem;">
+    <h1 style="font-size:1.5rem;font-weight:800;margin:0;">Pagos</h1>
+    <p class="pc-muted">Envía tu comprobante. Titular y plan no se pueden editar.</p>
+</div>
+
+<section class="pc-card" style="margin-bottom:1rem;">
+    <p><strong>#{{ cliente_actual.id }}</strong> · {{ cliente_actual.nombre }}</p>
+    <p class="pc-muted">Plan: {{ cliente_actual.plan or '—' }}</p>
+</section>
+
+<section class="pc-card" style="margin-bottom:1rem;">
+    <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 .75rem;">Nuevo comprobante</h2>
+    <form id="form-pago" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="idempotency_key" id="idem-pago" value="">
+        <label class="fn-field">
+            <span>¿Dónde pagaste?</span>
+            <select name="medio_pago_id" required>
+                <option value="">Selecciona…</option>
+                {% for m in medios %}
+                <option value="{{ m.id }}">{{ m.nombre }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="fn-field">
+            <span>Fecha de pago</span>
+            <input type="date" value="{{ fecha_hoy }}" disabled>
+            <input type="hidden" name="fecha_pago" value="{{ fecha_hoy }}">
+        </label>
+        <label class="fn-field">
+            <span>Comprobante (JPG, PNG o PDF)</span>
+            <input type="file" name="comprobante" accept="image/jpeg,image/png,application/pdf" required>
+        </label>
+        <button type="submit" class="fn-btn-primary" id="btn-pago">Enviar comprobante</button>
+    </form>
+</section>
+
+<section class="pc-card">
+    <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 .75rem;">Mis solicitudes</h2>
+    <ul style="list-style:none;padding:0;margin:0;display:grid;gap:.75rem;">
+        {% for p in pagos %}
+        <li style="border:1px solid #e2e8f0;border-radius:.85rem;padding:.85rem;">
+            <div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;">
+                <strong>{{ p.folio }}</strong>
+                <span class="pc-status">{{ p.estado_etiqueta }}</span>
+            </div>
+            <p class="pc-muted" style="margin:.35rem 0 0;">
+                {{ p.medio.nombre if p.medio else 'Medio' }} · {{ p.fecha_pago }}
+            </p>
+            {% if p.motivo_rechazo %}
+            <p style="color:#991b1b;font-size:.9rem;margin:.35rem 0 0;">Motivo: {{ p.motivo_rechazo }}</p>
+            {% endif %}
+        </li>
+        {% else %}
+        <li class="pc-muted">Aún no has enviado comprobantes.</li>
+        {% endfor %}
+    </ul>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var form = document.getElementById('form-pago');
+  var idem = document.getElementById('idem-pago');
+  var btn = document.getElementById('btn-pago');
+  if (!form) return;
+  idem.value = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
+  form.addEventListener('submit', function (e) {
+    if (btn.dataset.locked === '1') { e.preventDefault(); return; }
+    btn.dataset.locked = '1';
+    btn.textContent = 'Enviando…';
+  });
+})();
+</script>
+{% endblock %}

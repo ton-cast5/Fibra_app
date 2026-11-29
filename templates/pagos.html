@@ -1,9 +1,7 @@
 {% extends "base.html" %}
-
 {% block title %}Pagos - TONYLEX{% endblock %}
-
 {% block content %}
-<div class="max-w-4xl mx-auto pb-12">
+<div class="max-w-6xl mx-auto pb-12">
     <div class="fn-page-head">
         <div class="fn-page-head-left">
             <a class="fn-back" href="{{ url_for('dashboard') }}" aria-label="Volver">
@@ -11,22 +9,95 @@
             </a>
             <div>
                 <h1>Pagos</h1>
-                <p>Módulo en preparación. Aquí se registrarán cobros y estados de pago.</p>
+                <p>Comprobantes enviados desde TONYLEX Cliente · {{ pendientes }} pendientes</p>
             </div>
         </div>
     </div>
 
-    <section class="bg-white rounded-xl shadow-md border border-gray-200 p-8 text-center">
-        <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
-            <svg width="28" height="28" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
-            </svg>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="fn-flash {{ 'bad' if category == 'danger' else 'ok' }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form method="get" class="bg-white rounded-xl border p-4 mb-4 grid gap-3 md:grid-cols-3">
+        <label class="fn-field">
+            <span>Cliente</span>
+            <input type="search" name="q" value="{{ filtros.q }}" placeholder="Nombre o #">
+        </label>
+        <label class="fn-field">
+            <span>Estado</span>
+            <select name="estado">
+                <option value="">Todos</option>
+                {% for key, label in estados.items() %}
+                <option value="{{ key }}" {% if filtros.estado == key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <div class="flex items-end">
+            <button type="submit" class="fn-btn-primary">Filtrar</button>
         </div>
-        <h2 class="text-xl font-bold text-gray-900 mb-2">Próximamente</h2>
-        <p class="text-gray-600 max-w-lg mx-auto">
-            El módulo de Pagos está listo como esqueleto en la navegación.
-            Cuando definamos el flujo (planes, cobros, comprobantes), lo construimos aquí.
-        </p>
+    </form>
+
+    <div class="bg-white rounded-xl border overflow-hidden mb-8">
+        <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-left">
+                <tr>
+                    <th class="p-3">Folio</th>
+                    <th class="p-3">Titular</th>
+                    <th class="p-3">Plan</th>
+                    <th class="p-3">Medio</th>
+                    <th class="p-3">Fecha pago</th>
+                    <th class="p-3">Estado</th>
+                    <th class="p-3"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in solicitudes %}
+                <tr class="border-t">
+                    <td class="p-3 font-mono">{{ p.folio }}</td>
+                    <td class="p-3">#{{ p.cliente_id }} · {{ p.cliente.nombre if p.cliente else '—' }}</td>
+                    <td class="p-3">{{ p.cliente.plan if p.cliente else '—' }}</td>
+                    <td class="p-3">{{ p.medio.nombre if p.medio else '—' }}</td>
+                    <td class="p-3">{{ p.fecha_pago }}</td>
+                    <td class="p-3">{{ p.estado_etiqueta }}</td>
+                    <td class="p-3 text-right">
+                        <a class="text-indigo-600 font-semibold" href="{{ url_for('staff_portal.pago_detalle', pago_id=p.id) }}">Revisar</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="p-8 text-center text-gray-500">Sin solicitudes.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <section class="bg-white rounded-xl border p-6">
+        <h2 class="text-lg font-semibold mb-2">Medios de pago</h2>
+        <p class="text-sm text-gray-500 mb-4">Catálogo visible en el portal del cliente.</p>
+        <ul class="space-y-2 mb-4">
+            {% for m in medios %}
+            <li class="flex items-center justify-between gap-3 border rounded-lg px-3 py-2">
+                <span>{{ m.nombre }} {% if not m.activo %}<em class="text-gray-400">(inactivo)</em>{% endif %}</span>
+                <form method="post" action="{{ url_for('staff_portal.medios_pago_toggle', medio_id=m.id) }}">
+                    <button type="submit" class="fn-btn-ghost text-sm">{{ 'Activar' if not m.activo else 'Desactivar' }}</button>
+                </form>
+            </li>
+            {% endfor %}
+        </ul>
+        <form method="post" action="{{ url_for('staff_portal.medios_pago_guardar') }}" class="flex flex-wrap gap-2 items-end">
+            <label class="fn-field">
+                <span>Nuevo medio</span>
+                <input type="text" name="nombre" required maxlength="120" placeholder="Ej. OXXO autorizado">
+            </label>
+            <label class="fn-field">
+                <span>Orden</span>
+                <input type="number" name="orden" value="50" min="1" max="9999">
+            </label>
+            <button type="submit" class="fn-btn-primary">Agregar</button>
+        </form>
     </section>
 </div>
 {% endblock %}

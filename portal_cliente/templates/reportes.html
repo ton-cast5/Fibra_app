@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Reportes - TONYLEX Cliente{% endblock %}
+{% block content %}
+<div class="fn-page-head" style="margin-bottom:1rem;">
+    <h1 style="font-size:1.5rem;font-weight:800;margin:0;">Reportes</h1>
+    <p class="pc-muted">Informa fallas de tu servicio. Solo se confirma tras respuesta del servidor.</p>
+</div>
+
+<section class="pc-card" style="margin-bottom:1rem;">
+    <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 .75rem;">Nueva solicitud</h2>
+    <form id="form-reporte" method="post" enctype="multipart/form-data" data-online-required="1">
+        <input type="hidden" name="idempotency_key" id="idem-reporte" value="">
+        <label class="fn-field">
+            <span>Categoría</span>
+            <select name="categoria" required>
+                <option value="">Selecciona…</option>
+                {% for key, label in categorias.items() %}
+                <option value="{{ key }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="fn-field">
+            <span>Descripción del problema</span>
+            <textarea name="descripcion" rows="4" required minlength="10"
+                      placeholder="Cuéntanos qué pasa y desde cuándo…"></textarea>
+        </label>
+        <label class="fn-field">
+            <span>Fotografía (opcional)</span>
+            <input type="file" name="foto" accept="image/jpeg,image/png,image/webp">
+        </label>
+        <p class="pc-muted">Fecha/hora y datos del servicio se registran automáticamente.</p>
+        <p id="reporte-error" class="fn-flash bad" style="display:none;"></p>
+        <button type="submit" class="fn-btn-primary" id="btn-reporte">Enviar reporte</button>
+    </form>
+</section>
+
+<section class="pc-card">
+    <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 .75rem;">Mis reportes</h2>
+    <ul style="list-style:none;padding:0;margin:0;display:grid;gap:.75rem;">
+        {% for r in reportes %}
+        <li style="border:1px solid #e2e8f0;border-radius:.85rem;padding:.85rem;">
+            <div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;">
+                <strong>{{ r.folio }}</strong>
+                <span class="pc-status">{{ r.estado_etiqueta }}</span>
+            </div>
+            <p class="pc-muted" style="margin:.35rem 0 0;">{{ r.categoria_etiqueta }} · {{ r.creado_en }}</p>
+        </li>
+        {% else %}
+        <li class="pc-muted">Aún no has enviado reportes.</li>
+        {% endfor %}
+    </ul>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var form = document.getElementById('form-reporte');
+  var idem = document.getElementById('idem-reporte');
+  var btn = document.getElementById('btn-reporte');
+  var err = document.getElementById('reporte-error');
+  if (!form) return;
+  idem.value = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
+  form.addEventListener('submit', function (e) {
+    if (btn.dataset.locked === '1') {
+      e.preventDefault();
+      return;
+    }
+    // No confiar solo en navigator.onLine: intentamos el POST real.
+    btn.dataset.locked = '1';
+    btn.textContent = 'Enviando…';
+    err.style.display = 'none';
+  });
+})();
+</script>
+{% endblock %}

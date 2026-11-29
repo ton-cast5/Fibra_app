@@ -1,0 +1,6 @@
+-- TONYLEX Cliente portal schema (applied via Supabase MCP; kept for versioning)
+-- See remote migration tonylex_cliente_portal_schema
+-- Columns: cliente.portal_habilitado; tables cliente_auth, medio_pago, reporte_*, pago_*, payment_history
+-- Storage buckets: comprobantes-pago, reporte-fotos (private)
+-- RPCs: aprobar_pago_solicitud, rechazar_pago_solicitud
+-- Helper: nombre_norm, cliente_id_from_auth

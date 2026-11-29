@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Mi servicio - TONYLEX Cliente{% endblock %}
+{% block content %}
+<div class="pc-card">
+    <h1 style="font-size:1.4rem;font-weight:800;margin:0 0 1rem;">Mi servicio</h1>
+    <dl style="display:grid;gap:.85rem;margin:0;">
+        <div><dt class="pc-muted">Número de cliente</dt><dd style="margin:.15rem 0 0;font-weight:700;">#{{ cliente_actual.id }}</dd></div>
+        <div><dt class="pc-muted">Titular</dt><dd style="margin:.15rem 0 0;font-weight:700;">{{ cliente_actual.nombre }}</dd></div>
+        <div><dt class="pc-muted">Plan contratado</dt><dd style="margin:.15rem 0 0;font-weight:700;">{{ cliente_actual.plan or '—' }}</dd></div>
+        <div><dt class="pc-muted">Servicio</dt><dd style="margin:.15rem 0 0;font-weight:700;">{{ cliente_actual.servicio or '—' }}</dd></div>
+        <div><dt class="pc-muted">Dirección</dt><dd style="margin:.15rem 0 0;font-weight:700;">{{ cliente_actual.direccion }}</dd></div>
+        <div><dt class="pc-muted">Estado</dt><dd style="margin:.15rem 0 0;"><span class="pc-status">{{ 'Activo' if cliente_actual.activo else 'Inactivo' }}</span></dd></div>
+    </dl>
+</div>
+{% endblock %}

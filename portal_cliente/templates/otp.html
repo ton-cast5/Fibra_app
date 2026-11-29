@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Código SMS - TONYLEX Cliente{% endblock %}
+{% block content %}
+<div class="pc-card" style="max-width:420px;margin:2rem auto;">
+    <h1 style="font-size:1.4rem;font-weight:800;margin:0 0 .35rem;">Verifica tu número</h1>
+    <p class="pc-muted">Enviamos un código a {{ mascara }}.</p>
+    <form method="post" style="margin-top:1.25rem;">
+        <label class="fn-field">
+            <span>Código OTP</span>
+            <input type="text" name="codigo" inputmode="numeric" pattern="[0-9]*" maxlength="8"
+                   required autocomplete="one-time-code" placeholder="6 dígitos">
+        </label>
+        <button type="submit" class="fn-btn-primary" style="width:100%;">Entrar</button>
+    </form>
+    <p style="margin-top:1rem;"><a href="{{ url_for('login') }}">Usar otro nombre</a></p>
+</div>
+{% endblock %}

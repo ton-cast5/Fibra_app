@@ -805,8 +805,10 @@
             <a href="{{ url_for('listar_nap_models') }}" class="nav-link-white {{ 'is-active' if 'nap_model' in ep else '' }}">Modelos</a>
             <a href="/repositorio" class="nav-link-white {{ 'is-active' if 'repositorio' in ep or 'archivo' in ep else '' }}">Docs</a>
             <a href="{{ url_for('mapa_nats') }}" class="nav-link-white {{ 'is-active' if ep == 'mapa_nats' else '' }}">Mapa</a>
-            <a href="{{ url_for('reportes_avanzados') }}" class="nav-link-white {{ 'is-active' if ep == 'reportes_avanzados' else '' }}">Reportes</a>
-            <a href="{{ url_for('pagos') }}" class="nav-link-white {{ 'is-active' if ep == 'pagos' else '' }}">Pagos</a>
+            <a href="{{ url_for('reportes_avanzados') }}" class="nav-link-white {{ 'is-active' if ep in ('reportes_avanzados','staff_portal.reporte_detalle') else '' }}">Reportes <span data-inbox-reportes></span></a>
+            {% if es_admin %}
+            <a href="{{ url_for('pagos') }}" class="nav-link-white {{ 'is-active' if ep in ('pagos','staff_portal.pago_detalle') else '' }}">Pagos <span data-inbox-pagos></span></a>
+            {% endif %}
             {% if usuario_actual %}
             <a href="{{ url_for('auth.usuarios') }}" class="nav-link-white {{ 'is-active' if ep and ep.startswith('auth.') else '' }}">{% if es_admin %}Usuarios{% else %}Cuenta{% endif %}</a>
             {% endif %}
@@ -850,7 +852,7 @@
                     <a href="/repositorio">Docs</a>
                     <a href="{{ url_for('mapa_nats') }}">Mapa</a>
                     <a href="{{ url_for('reportes_avanzados') }}">Reportes</a>
-                    <a href="{{ url_for('pagos') }}">Pagos</a>
+                    {% if es_admin %}<a href="{{ url_for('pagos') }}">Pagos</a>{% endif %}
                     {% if usuario_actual %}<a href="{{ url_for('auth.usuarios') }}">{% if es_admin %}Usuarios{% else %}Cuenta{% endif %}</a>{% endif %}
                 </div>
 
@@ -1024,6 +1026,31 @@
             document.addEventListener('keydown', function (e) {
                 if (e.key === 'Escape') setMenuOpen(false);
             });
+        })();
+
+        (function () {
+            var last = { reportes_abiertos: null, pagos_pendientes: null };
+            function pollInbox() {
+                fetch('/api/staff/inbox-counts', { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (data) {
+                        if (!data) return;
+                        var elR = document.querySelector('[data-inbox-reportes]');
+                        var elP = document.querySelector('[data-inbox-pagos]');
+                        if (elR) elR.textContent = data.reportes_abiertos || '';
+                        if (elP) elP.textContent = data.pagos_pendientes || '';
+                        if (last.reportes_abiertos !== null && data.reportes_abiertos > last.reportes_abiertos) {
+                            document.title = '(' + data.reportes_abiertos + ') Nuevos reportes · TONYLEX';
+                        }
+                        if (last.pagos_pendientes !== null && data.pagos_pendientes > last.pagos_pendientes) {
+                            document.title = '(' + data.pagos_pendientes + ') Nuevos pagos · TONYLEX';
+                        }
+                        last = data;
+                    })
+                    .catch(function () {});
+            }
+            pollInbox();
+            setInterval(pollInbox, 20000);
         })();
     </script>
 </body>

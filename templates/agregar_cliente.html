@@ -13,6 +13,7 @@
 {% set v_servicio = request.form.get('servicio', (cliente.servicio or '') if es_edicion else '') %}
 {% set v_nat_id = (request.form.get('nat_id') or (cliente.nat_id if es_edicion else (nat_destino.id if nat_destino else '')))|string %}
 {% set v_activo = ('activo' in request.form) if enviado else (cliente.activo if es_edicion else true) %}
+{% set v_portal = ('portal_habilitado' in request.form) if enviado else ((cliente.portal_habilitado if es_edicion else false)) %}
 {% set url_volver = url_volver if url_volver is defined and url_volver else (
     url_for('ver_nat', nat_id=cliente.nat_id) if es_edicion else (
         url_for('ver_nat', nat_id=nat_destino.id) if nat_destino else url_for('listar_clientes')
@@ -114,8 +115,8 @@
                         <input type="text" id="direccion" name="direccion" required value="{{ v_direccion }}" placeholder="Ej: Calle Principal #123, Colonia Centro">
                     </label>
                     <label class="fn-field">
-                        <span>Teléfono / contacto</span>
-                        <input type="text" id="contacto" name="contacto" value="{{ v_contacto }}" placeholder="Ej: 555-123-4567" autocomplete="tel">
+                        <span>Teléfono / contacto (E.164)</span>
+                        <input type="text" id="contacto" name="contacto" value="{{ v_contacto }}" placeholder="Ej: +5215512345678" autocomplete="tel">
                     </label>
                     <label class="fn-field">
                         <span>IP</span>
@@ -128,6 +129,10 @@
                     <label class="fn-check">
                         <input type="checkbox" name="activo" {% if v_activo %}checked{% endif %}>
                         <span>Cliente activo</span>
+                    </label>
+                    <label class="fn-check">
+                        <input type="checkbox" name="portal_habilitado" {% if v_portal %}checked{% endif %}>
+                        <span>Acceso a TONYLEX Cliente (requiere teléfono E.164)</span>
                     </label>
                 </div>
             </div>

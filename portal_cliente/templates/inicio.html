@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Inicio - TONYLEX Cliente{% endblock %}
+{% block content %}
+<div class="fn-page-head" style="margin-bottom:1.25rem;">
+    <div>
+        <h1 style="font-size:1.75rem;font-weight:800;margin:0;">Hola, {{ cliente_actual.nombre.split(' ')[0] }}</h1>
+        <p class="pc-muted">Bienvenido a tu portal de servicio.</p>
+    </div>
+</div>
+
+<div class="pc-grid cols-2" style="margin-bottom:1rem;">
+    <div class="pc-card">
+        <p class="pc-muted">Titular</p>
+        <p style="font-weight:800;margin:.2rem 0;">{{ cliente_actual.nombre }}</p>
+        <p class="pc-muted">Cliente #{{ cliente_actual.id }}</p>
+    </div>
+    <div class="pc-card">
+        <p class="pc-muted">Estado del servicio</p>
+        <p style="margin:.35rem 0;">
+            <span class="pc-status">{{ 'Activo' if cliente_actual.activo else 'Inactivo' }}</span>
+        </p>
+        <p style="font-weight:700;">{{ cliente_actual.plan or 'Plan no registrado' }}</p>
+    </div>
+</div>
+
+<div class="pc-grid cols-2" style="margin-bottom:1.25rem;">
+    <a class="pc-card" href="{{ url_for('reportes') }}" style="text-decoration:none;color:inherit;">
+        <strong>Reportar falla</strong>
+        <p class="pc-muted">Sin internet, módem, fibra u otro problema.</p>
+    </a>
+    <a class="pc-card" href="{{ url_for('pagos') }}" style="text-decoration:none;color:inherit;">
+        <strong>Enviar comprobante</strong>
+        <p class="pc-muted">Transferencia, depósito u otro medio.</p>
+    </a>
+</div>
+
+<section class="pc-card">
+    <h2 style="font-size:1.05rem;font-weight:800;margin:0 0 .75rem;">Actividad reciente</h2>
+    {% if reportes or pagos %}
+    <ul style="list-style:none;padding:0;margin:0;display:grid;gap:.65rem;">
+        {% for r in reportes %}
+        <li class="pc-muted">Reporte {{ r.folio }} · {{ r.estado_etiqueta }}</li>
+        {% endfor %}
+        {% for p in pagos %}
+        <li class="pc-muted">Pago {{ p.folio }} · {{ p.estado_etiqueta }}</li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="pc-muted">Sin notificaciones por ahora.</p>
+    {% endif %}
+</section>
+{% endblock %}

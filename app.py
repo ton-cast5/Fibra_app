@@ -30,6 +30,8 @@ import requests
 from urllib.parse import quote, unquote, urlparse
 from report_exports import exportar_dataframe_corporativo, crear_workbook_corporativo_multihoja
 from auth import init_auth
+from phone_utils import es_e164, normalizar_e164
+from staff_portal import init_staff_portal
 
 # ----------------------------------------------------------------------
 # CONFIGURACIÓN SUPABASE - URL DEL POOLER (IPv4 compatible)
@@ -287,6 +289,7 @@ class Cliente(db.Model):
     ip = db.Column(db.String(45), nullable=True, index=True)
     servicio = db.Column(db.String(100), nullable=True)
     activo = db.Column(db.Boolean, default=True, index=True)
+    portal_habilitado = db.Column(db.Boolean, nullable=False, default=False)
     nat_id = db.Column(db.Integer, 
                       db.ForeignKey('nat.id', ondelete='CASCADE'), 
                       nullable=False, index=True)
@@ -460,6 +463,38 @@ def build_storage_public_url(object_path, bucket=None):
     bucket = bucket or STORAGE_BUCKET
     safe_path = quote(object_path, safe='/')
     return f"{SUPABASE_URL_STORAGE}/storage/v1/object/public/{bucket}/{safe_path}"
+
+
+def create_signed_storage_url(bucket, object_path, expires_in=120):
+    """URL firmada de corta duración para buckets privados."""
+    if not object_path or not SUPABASE_STORAGE_KEY:
+        return None
+    headers = _storage_auth_headers(content_type='application/json', upsert=False)
+    if not headers:
+        return None
+    safe_path = quote(object_path, safe='/')
+    sign_url = f"{SUPABASE_STORAGE_URL}/object/sign/{bucket}/{safe_path}"
+    try:
+        response = requests.post(
+            sign_url,
+            headers=headers,
+            json={'expiresIn': int(expires_in)},
+            timeout=30,
+        )
+    except requests.RequestException:
+        return None
+    if response.status_code not in (200, 201):
+        return None
+    try:
+        payload = response.json()
+    except ValueError:
+        return None
+    signed = payload.get('signedURL') or payload.get('signedUrl') or payload.get('url')
+    if not signed:
+        return None
+    if signed.startswith('http'):
+        return signed
+    return f"{SUPABASE_URL_STORAGE}{signed}"
 
 
 def _storage_path_from_url(url_storage):
@@ -2011,11 +2046,21 @@ def agregar_cliente(nat_id=None):
         nombre = request.form.get('nombre')
         direccion = request.form.get('direccion')
         plan = request.form.get('plan')
-        contacto = request.form.get('contacto')
+        contacto_raw = (request.form.get('contacto') or '').strip() or None
         ip = (request.form.get('ip') or '').strip() or None
         servicio = (request.form.get('servicio') or '').strip() or None
         nat_seleccionada_id = request.form.get('nat_id')
         activo = request.form.get('activo') == 'on'
+        portal_habilitado = request.form.get('portal_habilitado') == 'on'
+        contacto = None
+        if contacto_raw:
+            contacto = normalizar_e164(contacto_raw)
+            if not contacto:
+                flash('Teléfono inválido. Usa formato E.164 (ej. +5215512345678).', 'danger')
+                return render_template('agregar_cliente.html', nats=nats, nat_destino=nat_destino, url_volver=url_volver)
+        if portal_habilitado and not es_e164(contacto):
+            flash('Para habilitar el portal se requiere teléfono E.164 en Contacto.', 'danger')
+            return render_template('agregar_cliente.html', nats=nats, nat_destino=nat_destino, url_volver=url_volver)
         
         if not nombre or not direccion or not nat_seleccionada_id:
             flash('Nombre, Dirección y NAT son obligatorios.', 'danger')
@@ -2035,7 +2080,8 @@ def agregar_cliente(nat_id=None):
                 ip=ip,
                 servicio=servicio,
                 nat_id=nat_seleccionada_id,
-                activo=activo
+                activo=activo,
+                portal_habilitado=portal_habilitado,
             )
             db.session.add(nuevo_cliente)
             db.session.commit()
@@ -2059,11 +2105,21 @@ def editar_cliente(cliente_id):
         nombre = request.form.get('nombre')
         direccion = request.form.get('direccion')
         plan = request.form.get('plan')
-        contacto = request.form.get('contacto')
+        contacto_raw = (request.form.get('contacto') or '').strip() or None
         ip = (request.form.get('ip') or '').strip() or None
         servicio = (request.form.get('servicio') or '').strip() or None
         nat_seleccionada_id = request.form.get('nat_id')
         activo = request.form.get('activo') == 'on'
+        portal_habilitado = request.form.get('portal_habilitado') == 'on'
+        contacto = None
+        if contacto_raw:
+            contacto = normalizar_e164(contacto_raw)
+            if not contacto:
+                flash('Teléfono inválido. Usa formato E.164 (ej. +5215512345678).', 'danger')
+                return render_template('agregar_cliente.html', cliente=cliente, nats=nats, url_volver=url_volver)
+        if portal_habilitado and not es_e164(contacto):
+            flash('Para habilitar el portal se requiere teléfono E.164 en Contacto.', 'danger')
+            return render_template('agregar_cliente.html', cliente=cliente, nats=nats, url_volver=url_volver)
         
         if not nombre or not direccion or not nat_seleccionada_id:
             flash('Nombre, Dirección y NAT son obligatorios.', 'danger')
@@ -2088,6 +2144,7 @@ def editar_cliente(cliente_id):
             cliente.servicio = servicio
             cliente.nat_id = nat_seleccionada_id
             cliente.activo = activo
+            cliente.portal_habilitado = portal_habilitado
             
             db.session.commit()
             flash(f'Cliente "{nombre}" actualizado con éxito.', 'success')
@@ -2140,80 +2197,6 @@ def eliminar_cliente(cliente_id):
 # ----------------------------------------------------------------------
 # RUTAS DE REPORTES Y NOTIFICACIONES
 # ----------------------------------------------------------------------
-
-@app.route('/pagos')
-def pagos():
-    """Esqueleto del módulo de pagos (flujo por definir)."""
-    return render_template('pagos.html')
-
-
-@app.route('/reportes')
-def reportes_avanzados():
-    """Panel de reportes avanzados con métricas y gráficos"""
-
-    clientes_activos = Cliente.query.filter_by(activo=True).count()
-    todas_nats = Nat.query.options(joinedload(Nat.modelo)).all()
-    preparar_ocupacion_nats(todas_nats)
-    total_nats = len(todas_nats)
-    nats_activas = sum(1 for nat in todas_nats if nat.puertos_usados > 0)
-
-    nats_con_capacidad = [n for n in todas_nats if n.puertos_total and n.puertos_total > 0]
-    ocupacion_promedio = 0
-    if nats_con_capacidad:
-        ocupaciones = [nat.porcentaje_uso for nat in nats_con_capacidad]
-        ocupacion_promedio = sum(ocupaciones) / len(ocupaciones)
-
-    nats_criticas = [nat for nat in todas_nats if nat.porcentaje_uso >= 80]
-
-    troncales_labels = ['Distribución', 'Empalmes']
-    troncales_ocupacion = []
-    troncales_colors = ['#10b981', '#6366f1']
-    for tipo in ['distribucion', 'empalme']:
-        nats_tipo = [n for n in todas_nats if n.tipo_caja == tipo]
-        con_cap = [n for n in nats_tipo if n.puertos_total > 0]
-        if con_cap:
-            troncales_ocupacion.append(round(sum(n.porcentaje_uso for n in con_cap) / len(con_cap)))
-        else:
-            troncales_ocupacion.append(len(nats_tipo))
-
-    planes_labels = ['100 Mbps', '200 Mbps', '500 Mbps', '1 Gbps', 'Empresarial']
-    planes_data = [45, 30, 15, 8, 2]
-
-    meses_labels = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun']
-    meses_clientes = [85, 92, 88, 95, 102, clientes_activos]
-
-    estado_nats_normal = sum(1 for nat in todas_nats if nat.porcentaje_uso < 80)
-    estado_nats_critico = sum(1 for nat in todas_nats if 80 <= nat.porcentaje_uso < 100)
-    estado_nats_saturado = sum(1 for nat in todas_nats if nat.porcentaje_uso >= 100)
-    
-    # Tipos de cajas
-    modelos_distribucion = NapModel.query.filter_by(tipo_caja='distribucion').count()
-    modelos_empalme = NapModel.query.filter_by(tipo_caja='empalme').count()
-    
-    metricas = {
-        'clientes_activos': clientes_activos,
-        'tendencia_clientes': 12,  # Simulado
-        'ocupacion_promedio': round(ocupacion_promedio, 1),
-        'nats_activas': nats_activas,
-        'total_nats': total_nats,
-        'ingresos_mensuales': clientes_activos * 299,  # Simulado: $299 por cliente
-        'crecimiento_ingresos': 12,  # Simulado
-        'nats_criticas': len(nats_criticas),
-        'troncales_labels': troncales_labels,
-        'troncales_ocupacion': troncales_ocupacion,
-        'troncales_colors': troncales_colors,
-        'planes_labels': planes_labels,
-        'planes_data': planes_data,
-        'meses_labels': meses_labels,
-        'meses_clientes': meses_clientes,
-        'estado_nats_data': [estado_nats_normal, estado_nats_critico, estado_nats_saturado],
-        'modelos_distribucion': modelos_distribucion,
-        'modelos_empalme': modelos_empalme
-    }
-    
-    return render_template('reportes_avanzados.html', 
-                         metricas=metricas,
-                         nats_criticas=nats_criticas)
 
 @app.route('/api/notifications/critical-nats')
 def api_critical_nats():
@@ -3344,6 +3327,16 @@ def require_database_config():
 
 
 Usuario = init_auth(app, db, ahora_mexico, en_produccion=EN_PRODUCCION)
+
+_staff_models = init_staff_portal(
+    app,
+    db,
+    Cliente=Cliente,
+    Nat=Nat,
+    NapModel=NapModel,
+    preparar_ocupacion_nats=preparar_ocupacion_nats,
+    storage_sign_url=create_signed_storage_url,
+)
 
 from api_v1 import init_api_v1
 

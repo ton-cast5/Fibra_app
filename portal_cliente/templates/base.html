@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}TONYLEX Cliente{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tonylex-shell.css') }}?v=cliente-1">
+    <style>
+        body.tx-shell { min-height: 100vh; }
+        .tx-cliente-nav { display:flex; gap:.5rem; flex-wrap:wrap; }
+        .tx-cliente-nav a {
+            color:#fff; text-decoration:none; font-weight:600; font-size:.9rem;
+            padding:.55rem .9rem; border-radius:999px;
+        }
+        .tx-cliente-nav a.is-active, .tx-cliente-nav a:hover {
+            background: rgba(255,255,255,.16);
+        }
+        .fn-flash { margin-bottom:1rem; padding:.85rem 1rem; border-radius: .9rem; font-weight:600; }
+        .fn-flash.ok { background:#ecfdf5; color:#065f46; }
+        .fn-flash.bad { background:#fef2f2; color:#991b1b; }
+        .pc-card {
+            background:#fff; border:1px solid rgba(15,23,42,.08);
+            border-radius:1.1rem; padding:1.25rem; box-shadow:0 10px 30px rgba(15,23,42,.04);
+        }
+        .pc-grid { display:grid; gap:1rem; }
+        @media (min-width:768px){ .pc-grid.cols-2{ grid-template-columns:1fr 1fr; } }
+        .pc-muted { color:#64748b; font-size:.92rem; }
+        .pc-status {
+            display:inline-flex; align-items:center; gap:.35rem;
+            font-size:.78rem; font-weight:700; padding:.25rem .55rem;
+            border-radius:999px; background:#eef2ff; color:#4338ca;
+        }
+        textarea, input, select {
+            width:100%; border:1px solid #e2e8f0; border-radius:.8rem;
+            padding:.7rem .85rem; font:inherit;
+        }
+        label.fn-field { display:flex; flex-direction:column; gap:.35rem; margin-bottom:.85rem; }
+        label.fn-field span { font-size:.82rem; font-weight:700; color:#475569; }
+        .fn-btn-primary, .fn-btn-ghost {
+            display:inline-flex; align-items:center; justify-content:center;
+            border-radius:.9rem; padding:.7rem 1.1rem; font-weight:700; border:none; cursor:pointer;
+        }
+        .fn-btn-primary { background:#6C5CEF; color:#fff; }
+        .fn-btn-ghost { background:#fff; border:1px solid #e2e8f0; color:#0f172a; }
+        .offline-banner {
+            display:none; background:#7c2d12; color:#fff; text-align:center;
+            padding:.55rem; font-weight:700; font-size:.85rem;
+        }
+        .offline-banner.show { display:block; }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body class="tx-shell">
+<div id="offline-banner" class="offline-banner" role="status">Sin conexión confirmada al servidor. Los envíos requieren Internet real.</div>
+<div class="tx-topbar">
+    <nav class="tx-nav-pill" aria-label="Principal">
+        <a href="{{ url_for('inicio') if cliente_actual else url_for('login') }}" class="tx-brand" style="color:#fff;text-decoration:none;font-weight:800;">
+            TONYLEX <span style="opacity:.75;font-weight:600;font-size:.85rem;">Cliente</span>
+        </a>
+        {% if cliente_actual %}
+        <div class="tx-cliente-nav">
+            {% set ep = request.endpoint %}
+            <a href="{{ url_for('inicio') }}" class="{{ 'is-active' if ep=='inicio' else '' }}">Inicio</a>
+            <a href="{{ url_for('reportes') }}" class="{{ 'is-active' if ep=='reportes' else '' }}">Reportes</a>
+            <a href="{{ url_for('pagos') }}" class="{{ 'is-active' if ep=='pagos' else '' }}">Pagos</a>
+            <a href="{{ url_for('mi_servicio') }}" class="{{ 'is-active' if ep=='mi_servicio' else '' }}">Mi servicio</a>
+        </div>
+        <form method="post" action="{{ url_for('logout') }}">
+            <button class="fn-btn-ghost" type="submit" style="padding:.45rem .8rem;font-size:.8rem;">Salir</button>
+        </form>
+        {% endif %}
+    </nav>
+</div>
+<main class="tx-main container mx-auto px-4 sm:px-6 lg:px-8 mt-6 pb-16" style="max-width:920px;">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="fn-flash {{ 'bad' if category == 'danger' else 'ok' }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='js/portal-connectivity.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,13 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Reportes - TONYLEX{% endblock %}
-{% block head %}
-<style>
-    .fade-in { animation: fadeInUp 0.5s ease-out; }
-    @keyframes fadeInUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-</style>
-{% endblock %}
 {% block content %}
-<div class="fade-in">
+<div class="fade-in max-w-6xl mx-auto pb-12">
     <div class="fn-page-head">
         <div class="fn-page-head-left">
             <a class="fn-back" href="{{ url_for('dashboard') }}" aria-label="Volver">
@@ -15,11 +9,91 @@
             </a>
             <div>
                 <h1>Reportes</h1>
-                <p>Resumen operativo de la red</p>
+                <p>Incidencias del portal cliente y resumen de red</p>
             </div>
         </div>
     </div>
 
+    <div class="flex flex-wrap gap-2 mb-6">
+        <a href="{{ url_for('reportes_avanzados', tab='incidencias') }}"
+           class="px-4 py-2 rounded-xl text-sm font-semibold {{ 'bg-indigo-600 text-white' if tab == 'incidencias' else 'bg-white border text-gray-700' }}">
+            Incidencias{% if pendientes %} · {{ pendientes }}{% endif %}
+        </a>
+        <a href="{{ url_for('reportes_avanzados', tab='red') }}"
+           class="px-4 py-2 rounded-xl text-sm font-semibold {{ 'bg-indigo-600 text-white' if tab == 'red' else 'bg-white border text-gray-700' }}">
+            Red
+        </a>
+    </div>
+
+    {% if tab == 'incidencias' %}
+    <form method="get" class="bg-white rounded-xl border p-4 mb-4 grid gap-3 md:grid-cols-5">
+        <input type="hidden" name="tab" value="incidencias">
+        <label class="fn-field">
+            <span>Cliente</span>
+            <input type="search" name="q" value="{{ filtros.q }}" placeholder="Nombre o #">
+        </label>
+        <label class="fn-field">
+            <span>Categoría</span>
+            <select name="categoria">
+                <option value="">Todas</option>
+                {% for key, label in categorias.items() %}
+                <option value="{{ key }}" {% if filtros.categoria == key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="fn-field">
+            <span>Estado</span>
+            <select name="estado">
+                <option value="">Todos</option>
+                {% for key, label in estados.items() %}
+                <option value="{{ key }}" {% if filtros.estado == key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="fn-field">
+            <span>Desde</span>
+            <input type="date" name="desde" value="{{ filtros.desde }}">
+        </label>
+        <label class="fn-field">
+            <span>Hasta</span>
+            <input type="date" name="hasta" value="{{ filtros.hasta }}">
+        </label>
+        <div class="md:col-span-5">
+            <button type="submit" class="fn-btn-primary">Filtrar</button>
+        </div>
+    </form>
+
+    <div class="bg-white rounded-xl border overflow-hidden">
+        <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-left">
+                <tr>
+                    <th class="p-3">Folio</th>
+                    <th class="p-3">Cliente</th>
+                    <th class="p-3">Categoría</th>
+                    <th class="p-3">Estado</th>
+                    <th class="p-3">Fecha</th>
+                    <th class="p-3"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in reportes %}
+                <tr class="border-t">
+                    <td class="p-3 font-mono">{{ r.folio }}</td>
+                    <td class="p-3">#{{ r.cliente_id }} · {{ r.cliente.nombre if r.cliente else '—' }}</td>
+                    <td class="p-3">{{ r.categoria_etiqueta }}</td>
+                    <td class="p-3">{{ r.estado_etiqueta }}</td>
+                    <td class="p-3">{{ r.creado_en.strftime('%Y-%m-%d %H:%M') if r.creado_en else '—' }}</td>
+                    <td class="p-3 text-right">
+                        <a class="text-indigo-600 font-semibold" href="{{ url_for('staff_portal.reporte_detalle', reporte_id=r.id) }}">Ver</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="p-8 text-center text-gray-500">Sin incidencias con estos filtros.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <div class="bg-white rounded-xl border p-5 shadow-sm">
             <p class="text-sm text-gray-500">Clientes activos</p>
@@ -61,5 +135,6 @@
         <a href="{{ url_for('descargar_excel_todo') }}" class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors">Descargar Excel completo</a>
         <a href="{{ url_for('dashboard') }}" class="px-5 py-2.5 border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors">Volver al dashboard</a>
     </div>
+    {% endif %}
 </div>
 {% endblock %}

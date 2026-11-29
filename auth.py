@@ -25,6 +25,10 @@ ENDPOINTS_SOLO_ADMIN = {
     'eliminar_nat',
     'eliminar_cliente',
     'eliminar_nap_model',
+    'pagos',
+    'staff_portal.pago_detalle',
+    'staff_portal.medios_pago_guardar',
+    'staff_portal.medios_pago_toggle',
 }
 
 ENDPOINTS_PUBLICOS = {
@@ -106,16 +110,18 @@ def init_auth(app, db, ahora, en_produccion):
     def _asegurar_columna_rol():
         """Agrega usuario.rol si la tabla ya existía sin ese campo."""
         try:
-            inspector = inspect(db.engine)
-            if 'usuario' not in inspector.get_table_names():
-                return
-            cols = {c['name'] for c in inspector.get_columns('usuario')}
-            if 'rol' in cols:
-                return
-            with db.engine.begin() as conn:
-                conn.execute(text(
-                    "ALTER TABLE usuario ADD COLUMN rol VARCHAR(20) NOT NULL DEFAULT 'admin'"
-                ))
+            with app.app_context():
+                inspector = inspect(db.engine)
+                if 'usuario' not in inspector.get_table_names():
+                    return
+                cols = {c['name'] for c in inspector.get_columns('usuario')}
+                if 'rol' in cols:
+                    return
+                with db.engine.begin() as conn:
+                    conn.execute(text(
+                        "ALTER TABLE usuario ADD COLUMN IF NOT EXISTS "
+                        "rol VARCHAR(20) NOT NULL DEFAULT 'admin'"
+                    ))
         except Exception as exc:
             app.logger.warning('No se pudo asegurar columna usuario.rol: %s', exc)
 
