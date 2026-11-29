@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Pagos - TONYLEX{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto pb-12">
+    <div class="fn-page-head">
+        <div class="fn-page-head-left">
+            <a class="fn-back" href="{{ url_for('dashboard') }}" aria-label="Volver">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            </a>
+            <div>
+                <h1>Pagos</h1>
+                <p>Módulo en preparación. Aquí se registrarán cobros y estados de pago.</p>
+            </div>
+        </div>
+    </div>
+
+    <section class="bg-white rounded-xl shadow-md border border-gray-200 p-8 text-center">
+        <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
+            <svg width="28" height="28" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+            </svg>
+        </div>
+        <h2 class="text-xl font-bold text-gray-900 mb-2">Próximamente</h2>
+        <p class="text-gray-600 max-w-lg mx-auto">
+            El módulo de Pagos está listo como esqueleto en la navegación.
+            Cuando definamos el flujo (planes, cobros, comprobantes), lo construimos aquí.
+        </p>
+    </section>
+</div>
+{% endblock %}

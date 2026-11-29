@@ -177,6 +177,7 @@ def init_api_v1(app, db, Usuario, models, ahora):
                 'id': usuario.id,
                 'username': usuario.username,
                 'nombre': usuario.nombre,
+                'rol': getattr(usuario, 'rol', 'admin') or 'admin',
             },
         })
 
@@ -190,7 +191,12 @@ def init_api_v1(app, db, Usuario, models, ahora):
     @require_api_auth
     def me():
         u = g.usuario
-        return jsonify({'id': u.id, 'username': u.username, 'nombre': u.nombre})
+        return jsonify({
+            'id': u.id,
+            'username': u.username,
+            'nombre': u.nombre,
+            'rol': getattr(u, 'rol', 'admin') or 'admin',
+        })
 
     # ----- nap models -----
     @bp.route('/nap-models', methods=['GET'])

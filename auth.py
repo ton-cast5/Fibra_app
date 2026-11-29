@@ -1,16 +1,31 @@
 """Autenticación: usuarios, login/logout, protección de rutas y cabeceras de seguridad."""
 from datetime import timedelta
+from functools import wraps
 from urllib.parse import urlparse
 
 from flask import (
     Blueprint, abort, flash, g, jsonify, redirect, render_template, request, session, url_for,
 )
+from sqlalchemy import inspect, text
 from werkzeug.security import check_password_hash, generate_password_hash
 
 MAX_INTENTOS = 5
 MINUTOS_BLOQUEO = 15
 LONGITUD_MINIMA_PASSWORD = 10
 DURACION_SESION = timedelta(hours=12)
+
+ROLES_VALIDOS = ('admin', 'tecnico')
+ROL_DEFAULT = 'admin'
+
+# Rutas exclusivas de administrador (gestión de usuarios y bajas definitivas).
+ENDPOINTS_SOLO_ADMIN = {
+    'auth.crear_usuario',
+    'auth.cambiar_activo',
+    'auth.cambiar_rol',
+    'eliminar_nat',
+    'eliminar_cliente',
+    'eliminar_nap_model',
+}
 
 ENDPOINTS_PUBLICOS = {
     'auth.login', 'auth.splash', 'auth.splash_done',
@@ -60,12 +75,25 @@ def init_auth(app, db, ahora, en_produccion):
         username = db.Column(db.String(50), unique=True, nullable=False)
         nombre = db.Column(db.String(120), nullable=False)
         password_hash = db.Column(db.String(255), nullable=False)
+        rol = db.Column(db.String(20), nullable=False, default=ROL_DEFAULT)
         activo = db.Column(db.Boolean, nullable=False, default=True)
         intentos_fallidos = db.Column(db.Integer, nullable=False, default=0)
         bloqueado_hasta = db.Column(db.DateTime, nullable=True)
         ultimo_acceso = db.Column(db.DateTime, nullable=True)
         sesion_version = db.Column(db.Integer, nullable=False, default=1)
         creado_en = db.Column(db.DateTime, nullable=False, default=ahora)
+
+        @property
+        def es_admin(self):
+            return (self.rol or ROL_DEFAULT) == 'admin'
+
+        @property
+        def es_tecnico(self):
+            return (self.rol or ROL_DEFAULT) == 'tecnico'
+
+        @property
+        def rol_etiqueta(self):
+            return 'Administrador' if self.es_admin else 'Técnico'
 
         def set_password(self, password):
             self.password_hash = generate_password_hash(password)
@@ -74,6 +102,24 @@ def init_auth(app, db, ahora, en_produccion):
 
         def check_password(self, password):
             return check_password_hash(self.password_hash, password)
+
+    def _asegurar_columna_rol():
+        """Agrega usuario.rol si la tabla ya existía sin ese campo."""
+        try:
+            inspector = inspect(db.engine)
+            if 'usuario' not in inspector.get_table_names():
+                return
+            cols = {c['name'] for c in inspector.get_columns('usuario')}
+            if 'rol' in cols:
+                return
+            with db.engine.begin() as conn:
+                conn.execute(text(
+                    "ALTER TABLE usuario ADD COLUMN rol VARCHAR(20) NOT NULL DEFAULT 'admin'"
+                ))
+        except Exception as exc:
+            app.logger.warning('No se pudo asegurar columna usuario.rol: %s', exc)
+
+    _asegurar_columna_rol()
 
     bp = Blueprint('auth', __name__)
 
@@ -145,16 +191,27 @@ def init_auth(app, db, ahora, en_produccion):
     def usuarios():
         lista = Usuario.query.order_by(Usuario.activo.desc(), Usuario.nombre).all()
         return render_template(
-            'usuarios.html', usuarios=lista, longitud_minima=LONGITUD_MINIMA_PASSWORD, ahora=ahora(),
+            'usuarios.html',
+            usuarios=lista,
+            longitud_minima=LONGITUD_MINIMA_PASSWORD,
+            ahora=ahora(),
+            roles_validos=ROLES_VALIDOS,
         )
 
     @bp.route('/usuarios/nuevo', methods=['POST'])
     def crear_usuario():
+        if not getattr(g, 'usuario', None) or not g.usuario.es_admin:
+            flash('Solo un administrador puede crear usuarios.', 'danger')
+            return redirect(url_for('auth.usuarios'))
+
         username = (request.form.get('username') or '').strip().lower()
         nombre = (request.form.get('nombre') or '').strip()
         password = request.form.get('password') or ''
+        rol = (request.form.get('rol') or ROL_DEFAULT).strip().lower()
         error = _validar_password(password, request.form.get('password_confirmacion') or '')
-        if not username or not nombre:
+        if rol not in ROLES_VALIDOS:
+            error = 'El rol debe ser Administrador o Técnico.'
+        elif not username or not nombre:
             error = 'Usuario y nombre son obligatorios.'
         elif len(username) > 50 or not username.replace('.', '').replace('_', '').replace('-', '').isalnum():
             error = 'El usuario solo puede tener letras, números, punto, guion y guion bajo.'
@@ -164,15 +221,37 @@ def init_auth(app, db, ahora, en_produccion):
             flash(error, 'danger')
             return redirect(url_for('auth.usuarios'))
 
-        nuevo = Usuario(username=username, nombre=nombre[:120])
+        nuevo = Usuario(username=username, nombre=nombre[:120], rol=rol)
         nuevo.set_password(password)
         db.session.add(nuevo)
         db.session.commit()
-        flash(f'Usuario "{username}" creado.', 'success')
+        etiqueta = 'Administrador' if rol == 'admin' else 'Técnico'
+        flash(f'Usuario "{username}" creado como {etiqueta}.', 'success')
+        return redirect(url_for('auth.usuarios'))
+
+    @bp.route('/usuarios/<int:usuario_id>/rol', methods=['POST'])
+    def cambiar_rol(usuario_id):
+        if not getattr(g, 'usuario', None) or not g.usuario.es_admin:
+            flash('Solo un administrador puede cambiar roles.', 'danger')
+            return redirect(url_for('auth.usuarios'))
+        usuario = db.get_or_404(Usuario, usuario_id)
+        if usuario.id == g.usuario.id:
+            flash('No puedes cambiar tu propio rol.', 'danger')
+            return redirect(url_for('auth.usuarios'))
+        rol = (request.form.get('rol') or '').strip().lower()
+        if rol not in ROLES_VALIDOS:
+            flash('Rol no válido.', 'danger')
+            return redirect(url_for('auth.usuarios'))
+        usuario.rol = rol
+        db.session.commit()
+        flash(f'Rol de "{usuario.username}" actualizado a {usuario.rol_etiqueta}.', 'success')
         return redirect(url_for('auth.usuarios'))
 
     @bp.route('/usuarios/<int:usuario_id>/activo', methods=['POST'])
     def cambiar_activo(usuario_id):
+        if not getattr(g, 'usuario', None) or not g.usuario.es_admin:
+            flash('Solo un administrador puede activar o desactivar usuarios.', 'danger')
+            return redirect(url_for('auth.usuarios'))
         usuario = db.get_or_404(Usuario, usuario_id)
         if usuario.id == g.usuario.id:
             flash('No puedes desactivar tu propio usuario.', 'danger')
@@ -188,6 +267,9 @@ def init_auth(app, db, ahora, en_produccion):
     def cambiar_password(usuario_id):
         usuario = db.get_or_404(Usuario, usuario_id)
         es_propio = usuario.id == g.usuario.id
+        if not es_propio and not g.usuario.es_admin:
+            flash('Solo un administrador puede restablecer contraseñas de otros usuarios.', 'danger')
+            return redirect(url_for('auth.usuarios'))
         if es_propio and not usuario.check_password(request.form.get('password_actual') or ''):
             flash('La contraseña actual no es correcta.', 'danger')
             return redirect(url_for('auth.usuarios'))
@@ -207,6 +289,20 @@ def init_auth(app, db, ahora, en_produccion):
         return redirect(url_for('auth.usuarios'))
 
     app.register_blueprint(bp)
+
+    def requiere_admin(view):
+        @wraps(view)
+        def wrapper(*args, **kwargs):
+            usuario = getattr(g, 'usuario', None)
+            if not usuario or not usuario.es_admin:
+                if _quiere_json():
+                    return jsonify({'error': 'Se requiere rol de administrador.'}), 403
+                flash('Esta acción requiere rol de administrador.', 'danger')
+                return redirect(url_for('dashboard'))
+            return view(*args, **kwargs)
+        return wrapper
+
+    app.requiere_admin = requiere_admin
 
     @app.before_request
     def proteger_rutas():
@@ -256,6 +352,12 @@ def init_auth(app, db, ahora, en_produccion):
         ):
             destino = request.full_path.rstrip('?') or url_for('dashboard')
             return redirect(url_for('auth.splash', next=destino))
+
+        if request.endpoint in ENDPOINTS_SOLO_ADMIN and not usuario.es_admin:
+            if _quiere_json():
+                return jsonify({'error': 'Se requiere rol de administrador.'}), 403
+            flash('Esta acción requiere rol de administrador.', 'danger')
+            return redirect(url_for('dashboard'))
         return None
 
     @app.after_request
@@ -275,6 +377,11 @@ def init_auth(app, db, ahora, en_produccion):
 
     @app.context_processor
     def usuario_actual():
-        return {'usuario_actual': getattr(g, 'usuario', None)}
+        usuario = getattr(g, 'usuario', None)
+        return {
+            'usuario_actual': usuario,
+            'es_admin': bool(usuario and usuario.es_admin),
+            'es_tecnico': bool(usuario and usuario.es_tecnico),
+        }
 
     return Usuario

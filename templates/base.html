@@ -18,7 +18,7 @@
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap"></noscript>
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/tonylex-shell.css') }}?v=fn-clientes-local-1">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tonylex-shell.css') }}?v=fn-nav-roles-1">
     <script src="{{ url_for('static', filename='js/fibra-tiempo.js') }}" defer></script>
     
     {% block head %}{% endblock %}
@@ -795,7 +795,7 @@
             </span>
         </a>
 
-        <div class="tx-nav-pill tx-nav-pill-desktop hidden md:inline-flex">
+        <div class="tx-nav-pill tx-nav-pill-desktop">
             <a href="{{ url_for('dashboard') }}" class="nav-link-white {{ 'is-active' if ep == 'dashboard' else '' }}">Resumen</a>
             <a href="{{ url_for('index') }}" class="nav-link-white {{ 'is-active' if ep in ('index','agregar_nat','ver_nat','editar_nat') else '' }}">Cajas</a>
             <a href="{{ url_for('listar_clientes') }}" class="nav-link-white {{ 'is-active' if 'cliente' in ep else '' }}">Clientes</a>
@@ -805,20 +805,22 @@
             <a href="{{ url_for('listar_nap_models') }}" class="nav-link-white {{ 'is-active' if 'nap_model' in ep else '' }}">Modelos</a>
             <a href="/repositorio" class="nav-link-white {{ 'is-active' if 'repositorio' in ep or 'archivo' in ep else '' }}">Docs</a>
             <a href="{{ url_for('mapa_nats') }}" class="nav-link-white {{ 'is-active' if ep == 'mapa_nats' else '' }}">Mapa</a>
+            <a href="{{ url_for('reportes_avanzados') }}" class="nav-link-white {{ 'is-active' if ep == 'reportes_avanzados' else '' }}">Reportes</a>
+            <a href="{{ url_for('pagos') }}" class="nav-link-white {{ 'is-active' if ep == 'pagos' else '' }}">Pagos</a>
             {% if usuario_actual %}
-            <a href="{{ url_for('auth.usuarios') }}" class="nav-link-white {{ 'is-active' if ep and ep.startswith('auth.usuarios') else '' }}">Usuarios</a>
+            <a href="{{ url_for('auth.usuarios') }}" class="nav-link-white {{ 'is-active' if ep and ep.startswith('auth.') else '' }}">{% if es_admin %}Usuarios{% else %}Cuenta{% endif %}</a>
             {% endif %}
         </div>
 
         <div class="tx-nav-actions">
             {% if usuario_actual %}
-            <div class="dropdown-container hidden md:block">
-                <a href="{{ url_for('auth.usuarios') }}" class="tx-avatar" title="{{ usuario_actual.nombre }}">
+            <div class="dropdown-container tx-avatar-desktop">
+                <a href="{{ url_for('auth.usuarios') }}" class="tx-avatar" title="{{ usuario_actual.nombre }} ({{ usuario_actual.rol_etiqueta }})">
                     {{ usuario_actual.username[:2]|upper }}
                 </a>
                 <div class="dropdown-menu">
                     <div class="py-1" role="menu">
-                        <a href="{{ url_for('auth.usuarios') }}" class="dropdown-item-base" role="menuitem">Usuarios y contraseña</a>
+                        <a href="{{ url_for('auth.usuarios') }}" class="dropdown-item-base" role="menuitem">{% if es_admin %}Usuarios y contraseña{% else %}Mi cuenta{% endif %}</a>
                         <form method="POST" action="{{ url_for('auth.logout') }}">
                             <button type="submit" class="dropdown-item-base w-full text-left" role="menuitem">Cerrar sesión</button>
                         </form>
@@ -826,17 +828,17 @@
                 </div>
             </div>
             {% endif %}
-            <button id="mobile-menu-button" type="button" class="md:hidden tx-icon-btn" aria-controls="mobile-menu" aria-expanded="false">
+            <button id="mobile-menu-button" type="button" class="tx-icon-btn tx-mobile-menu-btn" aria-controls="mobile-menu" aria-expanded="false" aria-label="Abrir menú principal">
                 <span class="sr-only">Abrir menú principal</span>
-                <svg class="icon-menu h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
-                <svg class="icon-close h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                <svg class="icon-menu h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+                <svg class="icon-close h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
         </div>
     </nav>
 
-        <div class="md:hidden hidden mobile-nav-panel mt-2 rounded-3xl overflow-hidden" id="mobile-menu">
+        <div class="hidden mobile-nav-panel mt-2 rounded-3xl overflow-hidden" id="mobile-menu">
             <div class="px-4 py-4 space-y-3">
-                <p class="text-xs font-semibold uppercase tracking-wider text-gray-400 px-1">Navegación</p>
+                <p class="mobile-nav-kicker">Navegación</p>
                 <div class="mobile-nav-flat">
                     <a href="{{ url_for('dashboard') }}">Resumen</a>
                     <a href="{{ url_for('index') }}">Cajas</a>
@@ -847,11 +849,13 @@
                     <a href="{{ url_for('listar_nap_models') }}">Modelos</a>
                     <a href="/repositorio">Docs</a>
                     <a href="{{ url_for('mapa_nats') }}">Mapa</a>
-                    {% if usuario_actual %}<a href="{{ url_for('auth.usuarios') }}">Usuarios</a>{% endif %}
+                    <a href="{{ url_for('reportes_avanzados') }}">Reportes</a>
+                    <a href="{{ url_for('pagos') }}">Pagos</a>
+                    {% if usuario_actual %}<a href="{{ url_for('auth.usuarios') }}">{% if es_admin %}Usuarios{% else %}Cuenta{% endif %}</a>{% endif %}
                 </div>
 
                 {% if usuario_actual %}
-                <p class="text-xs font-semibold uppercase tracking-wider text-gray-400 px-1 pt-1">Sesión: {{ usuario_actual.username }}</p>
+                <p class="mobile-nav-kicker pt-1">Sesión: {{ usuario_actual.username }} · {{ usuario_actual.rol_etiqueta }}</p>
                 <form method="POST" action="{{ url_for('auth.logout') }}">
                     <button type="submit" class="mobile-nav-item w-full text-left">
                         <span class="mobile-nav-item-text">Cerrar sesión</span>
@@ -1004,22 +1008,21 @@
                 menu.classList.toggle('open', open);
                 menuBtn.classList.toggle('is-open', open);
                 menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                menuBtn.setAttribute('aria-label', open ? 'Cerrar menú principal' : 'Abrir menú principal');
             }
 
-            menuBtn.addEventListener('click', function () {
+            menuBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
                 setMenuOpen(menu.classList.contains('hidden'));
             });
 
-            menu.querySelectorAll('[data-mobile-section] .mobile-nav-section-btn').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    var section = btn.closest('[data-mobile-section]');
-                    var isOpen = section.classList.toggle('open');
-                    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-                });
+            menu.querySelectorAll('a').forEach(function (link) {
+                link.addEventListener('click', function () { setMenuOpen(false); });
             });
 
-            menu.querySelectorAll('a.mobile-nav-primary, a.mobile-nav-item').forEach(function (link) {
-                link.addEventListener('click', function () { setMenuOpen(false); });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') setMenuOpen(false);
             });
         })();
     </script>

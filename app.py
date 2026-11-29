@@ -2141,6 +2141,12 @@ def eliminar_cliente(cliente_id):
 # RUTAS DE REPORTES Y NOTIFICACIONES
 # ----------------------------------------------------------------------
 
+@app.route('/pagos')
+def pagos():
+    """Esqueleto del módulo de pagos (flujo por definir)."""
+    return render_template('pagos.html')
+
+
 @app.route('/reportes')
 def reportes_avanzados():
     """Panel de reportes avanzados con métricas y gráficos"""
