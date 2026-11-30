@@ -134,49 +134,7 @@ def init_staff_portal(
         if not _es_admin():
             abort(403)
 
-    def _metricas_red():
-        clientes_activos = Cliente.query.filter_by(activo=True).count()
-        todas_nats = Nat.query.options(joinedload(Nat.modelo)).all()
-        preparar_ocupacion_nats(todas_nats)
-        total_nats = len(todas_nats)
-        nats_activas = sum(1 for nat in todas_nats if nat.puertos_usados > 0)
-        nats_con_capacidad = [n for n in todas_nats if n.puertos_total and n.puertos_total > 0]
-        ocupacion_promedio = 0
-        if nats_con_capacidad:
-            ocupacion_promedio = sum(n.porcentaje_uso for n in nats_con_capacidad) / len(nats_con_capacidad)
-        nats_criticas = [nat for nat in todas_nats if nat.porcentaje_uso >= 80]
-        troncales_labels = ['Distribución', 'Empalmes']
-        troncales_ocupacion = []
-        troncales_colors = ['#10b981', '#6366f1']
-        for tipo in ['distribucion', 'empalme']:
-            nats_tipo = [n for n in todas_nats if n.tipo_caja == tipo]
-            con_cap = [n for n in nats_tipo if n.puertos_total > 0]
-            if con_cap:
-                troncales_ocupacion.append(round(sum(n.porcentaje_uso for n in con_cap) / len(con_cap)))
-            else:
-                troncales_ocupacion.append(len(nats_tipo))
-        metricas = {
-            'clientes_activos': clientes_activos,
-            'ocupacion_promedio': round(ocupacion_promedio, 1),
-            'nats_activas': nats_activas,
-            'total_nats': total_nats,
-            'nats_criticas': len(nats_criticas),
-            'troncales_labels': troncales_labels,
-            'troncales_ocupacion': troncales_ocupacion,
-            'troncales_colors': troncales_colors,
-        }
-        return metricas, nats_criticas
-
     def reportes_avanzados():
-        tab = (request.args.get('tab') or 'incidencias').strip().lower()
-        if tab not in ('incidencias', 'red'):
-            tab = 'incidencias'
-
-        metricas = None
-        nats_criticas = []
-        if tab == 'red':
-            metricas, nats_criticas = _metricas_red()
-
         q = ReporteSolicitud.query.options(joinedload(ReporteSolicitud.cliente))
         categoria = (request.args.get('categoria') or '').strip()
         estado = (request.args.get('estado') or '').strip()
@@ -205,7 +163,6 @@ def init_staff_portal(
 
         return render_template(
             'reportes_avanzados.html',
-            tab=tab,
             reportes=reportes,
             pendientes=pendientes,
             categorias=REPORTE_CATEGORIAS,
@@ -217,8 +174,6 @@ def init_staff_portal(
                 'desde': fecha_desde,
                 'hasta': fecha_hasta,
             },
-            metricas=metricas,
-            nats_criticas=nats_criticas,
         )
 
     def pagos():

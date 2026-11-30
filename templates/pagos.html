@@ -8,8 +8,8 @@
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             </a>
             <div>
-                <h1>Pagos</h1>
-                <p>Comprobantes enviados desde TONYLEX Cliente · {{ pendientes }} pendientes</p>
+                <h1>Pagos{% if pendientes %} <span class="text-base font-semibold text-indigo-600">· {{ pendientes }} pendientes</span>{% endif %}</h1>
+                <p>Comprobantes del portal cliente</p>
             </div>
         </div>
     </div>
@@ -22,26 +22,18 @@
         {% endif %}
     {% endwith %}
 
-    <form method="get" class="bg-white rounded-xl border p-4 mb-4 grid gap-3 md:grid-cols-3">
-        <label class="fn-field">
-            <span>Cliente</span>
-            <input type="search" name="q" value="{{ filtros.q }}" placeholder="Nombre o #">
-        </label>
-        <label class="fn-field">
-            <span>Estado</span>
-            <select name="estado">
-                <option value="">Todos</option>
-                {% for key, label in estados.items() %}
-                <option value="{{ key }}" {% if filtros.estado == key %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        <div class="flex items-end">
-            <button type="submit" class="fn-btn-primary">Filtrar</button>
-        </div>
+    <form method="get" class="fn-filter-bar mb-4">
+        <input type="search" name="q" value="{{ filtros.q }}" placeholder="Cliente o #" aria-label="Cliente">
+        <select name="estado" aria-label="Estado">
+            <option value="">Estado</option>
+            {% for key, label in estados.items() %}
+            <option value="{{ key }}" {% if filtros.estado == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="fn-btn-primary">Filtrar</button>
     </form>
 
-    <div class="bg-white rounded-xl border overflow-hidden mb-8">
+    <div class="bg-white rounded-xl border overflow-hidden mb-5">
         <table class="w-full text-sm">
             <thead class="bg-gray-50 text-left">
                 <tr>
@@ -49,7 +41,7 @@
                     <th class="p-3">Titular</th>
                     <th class="p-3">Plan</th>
                     <th class="p-3">Medio</th>
-                    <th class="p-3">Fecha pago</th>
+                    <th class="p-3">Fecha</th>
                     <th class="p-3">Estado</th>
                     <th class="p-3"></th>
                 </tr>
@@ -74,30 +66,23 @@
         </table>
     </div>
 
-    <section class="bg-white rounded-xl border p-6">
-        <h2 class="text-lg font-semibold mb-2">Medios de pago</h2>
-        <p class="text-sm text-gray-500 mb-4">Catálogo visible en el portal del cliente.</p>
-        <ul class="space-y-2 mb-4">
-            {% for m in medios %}
-            <li class="flex items-center justify-between gap-3 border rounded-lg px-3 py-2">
-                <span>{{ m.nombre }} {% if not m.activo %}<em class="text-gray-400">(inactivo)</em>{% endif %}</span>
-                <form method="post" action="{{ url_for('staff_portal.medios_pago_toggle', medio_id=m.id) }}">
-                    <button type="submit" class="fn-btn-ghost text-sm">{{ 'Activar' if not m.activo else 'Desactivar' }}</button>
+    <details class="fn-compact-panel">
+        <summary>Medios de pago <span class="text-gray-400 font-normal">({{ medios|length }})</span></summary>
+        <div class="fn-compact-panel-body">
+            <div class="fn-chip-row">
+                {% for m in medios %}
+                <form method="post" action="{{ url_for('staff_portal.medios_pago_toggle', medio_id=m.id) }}" class="fn-chip {{ '' if m.activo else 'is-off' }}">
+                    <span>{{ m.nombre }}</span>
+                    <button type="submit" title="{{ 'Desactivar' if m.activo else 'Activar' }}">{{ 'On' if m.activo else 'Off' }}</button>
                 </form>
-            </li>
-            {% endfor %}
-        </ul>
-        <form method="post" action="{{ url_for('staff_portal.medios_pago_guardar') }}" class="flex flex-wrap gap-2 items-end">
-            <label class="fn-field">
-                <span>Nuevo medio</span>
-                <input type="text" name="nombre" required maxlength="120" placeholder="Ej. OXXO autorizado">
-            </label>
-            <label class="fn-field">
-                <span>Orden</span>
-                <input type="number" name="orden" value="50" min="1" max="9999">
-            </label>
-            <button type="submit" class="fn-btn-primary">Agregar</button>
-        </form>
-    </section>
+                {% endfor %}
+            </div>
+            <form method="post" action="{{ url_for('staff_portal.medios_pago_guardar') }}" class="fn-filter-bar mt-3">
+                <input type="text" name="nombre" required maxlength="120" placeholder="Nuevo medio">
+                <input type="number" name="orden" value="50" min="1" max="9999" aria-label="Orden" style="max-width:5.5rem;">
+                <button type="submit" class="fn-btn-primary">Agregar</button>
+            </form>
+        </div>
+    </details>
 </div>
 {% endblock %}
